@@ -419,6 +419,95 @@ export function hotelBookingLinks(
   return out;
 }
 
+/** 4인 1박 평균 (만원) — 가격 범위 "95~137만원"의 중간값 */
+export function avgPriceManwon(hotel: HotelCandidate): number | null {
+  const m = hotel.price.match(/(\d+)\s*~\s*(\d+)/);
+  if (!m) return null;
+  return Math.round((Number(m[1]) + Number(m[2])) / 2);
+}
+
+/** 지도 POI·저장 장소 이름 매칭용 별칭 (공백·기호 뺀 소문자) — 옛 이름 포함 */
+const HOTEL_ALIASES: Record<string, string[]> = {
+  "fullerton-bay": ["fullertonbay", "풀러튼베이", "풀러턴베이"],
+  "marina-bay-sands": ["marinabaysands", "마리나베이샌즈"],
+  "mandarin-oriental": ["mandarinoriental", "만다린오리엔탈"],
+  "dusit-thani-laguna": ["dusitthani", "두짓타니", "두싯타니"],
+  "pan-pacific": ["panpacific", "팬퍼시픽", "판퍼시픽"],
+  "ritz-carlton-millenia": ["ritzcarlton", "리츠칼튼"],
+  fairmont: ["fairmont", "페어몬트", "페어먼트"],
+  "conrad-marina-bay": ["conrad", "콘래드"],
+  "parkroyal-collection": ["parkroyalcollection", "파크로얄컬렉션", "파크로열컬렉션", "marinamandarin", "마리나만다린"],
+  "swissotel-stamford": ["swissotel", "스위소텔", "스위스호텔"],
+};
+
+/** 악센트(Swissôtel)·공백·기호 제거 — 한글은 NFC로 다시 합쳐서 유지 */
+function normalizeName(s: string): string {
+  return s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^a-z0-9가-힣]/g, "");
+}
+
+/**
+ * 지도에서 누른 호텔이 후보 10곳 중 하나인지 — 이름(별칭)이 맞고 500m 이내일 때만.
+ * 마리나 스퀘어·래플스 시티는 후보끼리 100~200m라 거리만으로는 고르지 않아요.
+ */
+export function findHotelCandidate(p: { name?: string; lat: number; lng: number }): HotelCandidate | null {
+  if (!p.name) return null;
+  const n = normalizeName(p.name);
+  let best: { hotel: HotelCandidate; d: number } | null = null;
+  for (const hotel of HOTEL_CANDIDATES) {
+    if (!(HOTEL_ALIASES[hotel.id] ?? []).some((a) => n.includes(a))) continue;
+    const d = distanceKm(p, hotel);
+    if (d < 0.5 && (!best || d < best.d)) best = { hotel, d };
+  }
+  return best?.hotel ?? null;
+}
+
+/** 후보에 없는 호텔 — 이름으로 검색하는 예약 링크 (날짜·인원 채움) */
+export function hotelSearchLinks(
+  name: string,
+  checkIn: string,
+  checkOut: string
+): { label: string; url: string }[] {
+  return [
+    {
+      label: "아고다",
+      url: withParams("https://www.google.com/search", [["q", `site:agoda.com ${name} Singapore`]]),
+    },
+    {
+      label: "호텔스닷컴",
+      url: withParams("https://kr.hotels.com/Hotel-Search", [
+        ["destination", `${name}, Singapore`],
+        ["startDate", checkIn],
+        ["endDate", checkOut],
+        ["rooms", "1"],
+        ["adults", "2"],
+        ["children", "1_6,1_2"],
+      ]),
+    },
+    {
+      label: "부킹닷컴",
+      url: withParams("https://www.booking.com/searchresults.ko.html", [
+        ["ss", `${name}, Singapore`],
+        ["checkin", checkIn],
+        ["checkout", checkOut],
+        ["group_adults", "2"],
+        ["group_children", "2"],
+        ["age", "6"],
+        ["age", "2"],
+        ["no_rooms", "1"],
+      ]),
+    },
+    {
+      label: "구글 호텔",
+      url: withParams("https://www.google.com/travel/search", [["q", `${name} Singapore`]]),
+    },
+  ];
+}
+
 /** 두 지점 직선거리 (km) */
 export function distanceKm(
   a: { lat: number; lng: number },

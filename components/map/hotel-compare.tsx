@@ -9,8 +9,10 @@ import {
   HOTEL_EXTRA_CHANNELS,
   MAP_ANCHORS,
   STAY_DATES,
+  avgPriceManwon,
   distanceKm,
   hotelBookingLinks,
+  hotelSearchLinks,
   type HotelCandidate,
   type MapAnchor,
 } from "@/lib/data/hotel-candidates";
@@ -29,8 +31,9 @@ const km = (hotel: HotelCandidate, anchor: MapAnchor) => distanceKm(hotel, ancho
 
 /* ─── 지도 레이어 (Map 자식으로 렌더) ─── */
 
-/** 순위 + 평점 배지 핀 */
+/** 순위 + 호텔 이름 (평점) · 평균가 배지 핀 */
 function HotelPin({ hotel, rank, selected }: { hotel: HotelCandidate; rank: number; selected: boolean }) {
+  const avg = avgPriceManwon(hotel);
   return (
     <motion.div
       initial={false}
@@ -49,19 +52,16 @@ function HotelPin({ hotel, rank, selected }: { hotel: HotelCandidate; rank: numb
         <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/25 text-[10px]">
           {rank}
         </span>
-        <Star className="h-3 w-3 fill-current" aria-hidden />
-        {hotel.rating.toFixed(1)}
+        <span className="whitespace-nowrap">
+          {hotel.name} ({hotel.rating.toFixed(1)})
+        </span>
+        {avg !== null && <span className="whitespace-nowrap font-semibold opacity-90">· {avg}만</span>}
       </div>
       <div
         className="-mt-px h-0 w-0 border-x-[5px] border-t-[7px] border-x-transparent"
         style={{ borderTopColor: HOTEL_COLOR }}
         aria-hidden
       />
-      {selected && (
-        <div className="absolute -bottom-6 whitespace-nowrap rounded-full bg-foreground/90 px-2 py-0.5 text-[10px] font-semibold text-background shadow-md">
-          {hotel.name}
-        </div>
-      )}
     </motion.div>
   );
 }
@@ -80,7 +80,7 @@ function AnchorPin({ anchor }: { anchor: MapAnchor }) {
   );
 }
 
-/** 호텔 후보 + 기준점 마커 — 선택이 없으면 전체가 보이게, 선택하면 그 호텔로 확대 */
+/** 호텔 후보 + 기준점 마커 — 처음엔 전체가 보이게, 선택하면 그 호텔로 확대 */
 export function HotelLayer({
   hotels,
   selectedId,
@@ -93,14 +93,22 @@ export function HotelLayer({
   const map = useMap();
   const hasMapId = Boolean(GOOGLE_MAPS_MAP_ID);
   const selected = hotels.find((h) => h.id === selectedId) ?? null;
-
+  const selectedIdRef = useRef(selectedId);
   useEffect(() => {
-    if (!map) return;
-    if (selected) {
-      map.panTo({ lat: selected.lat, lng: selected.lng });
-      if ((map.getZoom() ?? 0) < 14) map.setZoom(14);
-      return;
-    }
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
+
+  // 호텔 선택 → 그 호텔로 이동·확대
+  useEffect(() => {
+    if (!map || !selected) return;
+    map.panTo({ lat: selected.lat, lng: selected.lng });
+    if ((map.getZoom() ?? 0) < 14) map.setZoom(14);
+  }, [map, selected]);
+
+  // 전체 보기 — 호텔 비교를 처음 열 때·검색어가 바뀔 때만.
+  // 상세 카드를 X로 닫아도(선택 해제) 보던 위치·확대 수준 그대로 둬요.
+  useEffect(() => {
+    if (!map || selectedIdRef.current) return;
     const bounds = new google.maps.LatLngBounds();
     for (const p of [...hotels, ...MAP_ANCHORS]) bounds.extend({ lat: p.lat, lng: p.lng });
     const desktop = window.matchMedia("(min-width: 1024px)").matches;
@@ -110,7 +118,7 @@ export function HotelLayer({
         ? { top: 72, right: 48, bottom: 48, left: 428 }
         : { top: 130, right: 24, bottom: 220, left: 24 }
     );
-  }, [map, selected, hotels]);
+  }, [map, hotels]);
 
   return (
     <>
@@ -145,7 +153,7 @@ export function HotelLayer({
           <Marker
             key={h.id}
             position={{ lat: h.lat, lng: h.lng }}
-            title={`${rank}. ${h.name} ★${h.rating.toFixed(1)}`}
+            title={`${rank}. ${h.name} ★${h.rating.toFixed(1)} · 4인 1박 평균 약 ${avgPriceManwon(h)}만원`}
             label={String(rank)}
             onClick={() => onSelect(h.id)}
           />
@@ -224,6 +232,13 @@ export function HotelList({
                     <span aria-hidden>·</span>
                     <span className="truncate">{h.area}</span>
                   </p>
+                  {avgPriceManwon(h) !== null && (
+                    <p className="mt-1 text-xs tabular-nums">
+                      <span className="text-muted-foreground">4인 1박 평균 </span>
+                      <span className="font-bold text-foreground">약 {avgPriceManwon(h)}만원</span>
+                      <span className="text-muted-foreground"> ({h.price.replace("만원", "")})</span>
+                    </p>
+                  )}
                   <p className="mt-1 text-xs leading-relaxed text-foreground/85">{h.summary}</p>
                   <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
                     🚢 크루즈 {km(h, CRUISE)}km · ✈️ 공항 {km(h, AIRPORT)}km
@@ -263,9 +278,6 @@ export function HotelList({
 /* ─── 상세 카드 — 4인 가격 · 예약 링크 ─── */
 
 export function HotelDetailCard({ hotel, onClose }: { hotel: HotelCandidate; onClose: () => void }) {
-  const [stayIndex, setStayIndex] = useState(0);
-  const stay = STAY_DATES[stayIndex];
-  const links = hotelBookingLinks(hotel, stay.checkIn, stay.checkOut);
   const rank = rankOf(hotel.id);
 
   return (
@@ -359,45 +371,112 @@ export function HotelDetailCard({ hotel, onClose }: { hotel: HotelCandidate; onC
         </div>
       </dl>
 
-      {/* 예약 링크 — 날짜·인원 채워서 열기 */}
-      <div className="mt-3 border-t pt-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold text-muted-foreground">예약 · 어른 2 + 아이 2 (6·2세) 1박</p>
-          <div className="flex shrink-0 rounded-full border p-0.5" role="group" aria-label="숙박 날짜">
-            {STAY_DATES.map((d, i) => (
-              <button
-                key={d.checkIn}
-                type="button"
-                onClick={() => setStayIndex(i)}
-                aria-pressed={i === stayIndex}
-                className={cn(
-                  "rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors",
-                  i === stayIndex ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {d.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {links.map((l) => (
-            <a
-              key={l.label}
-              href={l.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-7 gap-1 px-2.5 text-xs")}
+      <StayBookingLinks
+        getLinks={(checkIn, checkOut) => hotelBookingLinks(hotel, checkIn, checkOut)}
+        note="사이트마다 날짜·인원이 채워져 열려요 — 공식·구글 호텔은 화면에서 다시 선택해 주세요."
+      />
+    </motion.div>
+  );
+}
+
+/* ─── 예약 링크 (12/23·12/28 토글) — 호텔 비교 카드 · 저장 장소 카드 · 지도 POI 카드 공용 ─── */
+
+export function StayBookingLinks({
+  getLinks,
+  note,
+}: {
+  getLinks: (checkIn: string, checkOut: string) => { label: string; url: string }[];
+  note: string;
+}) {
+  const [stayIndex, setStayIndex] = useState(0);
+  const stay = STAY_DATES[stayIndex];
+  const links = getLinks(stay.checkIn, stay.checkOut);
+
+  return (
+    <div className="mt-3 border-t pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold text-muted-foreground">예약 · 어른 2 + 아이 2 (6·2세) 1박</p>
+        <div className="flex shrink-0 rounded-full border p-0.5" role="group" aria-label="숙박 날짜">
+          {STAY_DATES.map((d, i) => (
+            <button
+              key={d.checkIn}
+              type="button"
+              onClick={() => setStayIndex(i)}
+              aria-pressed={i === stayIndex}
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors",
+                i === stayIndex ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+              )}
             >
-              {l.label}
-              <ExternalLink className="h-3 w-3" aria-hidden />
-            </a>
+              {d.label}
+            </button>
           ))}
         </div>
-        <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground/80">
-          사이트마다 날짜·인원이 채워져 열려요 — 공식·구글 호텔은 화면에서 다시 선택해 주세요.
-        </p>
       </div>
-    </motion.div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {links.map((l) => (
+          <a
+            key={l.label}
+            href={l.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "h-7 gap-1 px-2.5 text-xs")}
+          >
+            {l.label}
+            <ExternalLink className="h-3 w-3" aria-hidden />
+          </a>
+        ))}
+      </div>
+      <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground/80">{note}</p>
+    </div>
+  );
+}
+
+/**
+ * 지도에서 바로 누른 호텔(저장 장소·구글 지도 아이콘)에 붙는 예약 블록.
+ * 후보 10곳이면 평균가 + 직접 링크 + "호텔 비교에서 자세히", 아니면 이름 검색 링크.
+ */
+export function HotelQuickBooking({
+  candidate,
+  name,
+  onOpenCompare,
+}: {
+  candidate: HotelCandidate | null;
+  name: string;
+  onOpenCompare?: (id: string) => void;
+}) {
+  if (!candidate) {
+    return (
+      <StayBookingLinks
+        getLinks={(checkIn, checkOut) => hotelSearchLinks(name, checkIn, checkOut)}
+        note="호텔 비교 후보에 없는 호텔이라 이름으로 검색해 열어요 — 결과에서 호텔을 한 번 더 골라 주세요."
+      />
+    );
+  }
+  const avg = avgPriceManwon(candidate);
+  return (
+    <>
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2">
+        <div className="min-w-0">
+          <p className="text-[11px] text-muted-foreground">4인 1박 평균 · 세금 포함 연말 추정</p>
+          <p className="mt-0.5 text-sm font-bold tabular-nums">
+            {avg !== null ? `약 ${avg}만원` : candidate.price}
+            {avg !== null && (
+              <span className="ml-1 text-[11px] font-normal text-muted-foreground">({candidate.price})</span>
+            )}
+          </p>
+        </div>
+        {onOpenCompare && (
+          <Button variant="secondary" size="sm" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => onOpenCompare(candidate.id)}>
+            <Hotel />
+            호텔 비교
+          </Button>
+        )}
+      </div>
+      <StayBookingLinks
+        getLinks={(checkIn, checkOut) => hotelBookingLinks(candidate, checkIn, checkOut)}
+        note="사이트마다 날짜·인원이 채워져 열려요 — 공식·구글 호텔은 화면에서 다시 선택해 주세요."
+      />
+    </>
   );
 }

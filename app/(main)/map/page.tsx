@@ -12,9 +12,9 @@ import { useItineraryDays, usePlaces } from "@/hooks/use-app-data";
 import { Button } from "@/components/ui/button";
 import { AddPlaceDialog, type PlaceCandidate } from "@/components/map/add-place-dialog";
 import { CategoryFilter } from "@/components/map/category-filter";
-import { HotelDetailCard, HotelLayer, HotelList } from "@/components/map/hotel-compare";
+import { HotelDetailCard, HotelLayer, HotelList, HotelQuickBooking } from "@/components/map/hotel-compare";
 import { MapPreview, MapView } from "@/components/map/map-view";
-import { HOTEL_CANDIDATES } from "@/lib/data/hotel-candidates";
+import { HOTEL_CANDIDATES, findHotelCandidate } from "@/lib/data/hotel-candidates";
 import { MapBottomSheet, type SheetSnap } from "@/components/map/map-bottom-sheet";
 import { PlaceDetailCard } from "@/components/map/place-detail-card";
 import { PlaceList } from "@/components/map/place-list";
@@ -82,6 +82,8 @@ function MapPageInner() {
 
   const selectHotel = useCallback(
     (id: string) => {
+      setSelectedId(null);
+      setCandidate(null);
       setSheetSnap("peek");
       router.replace(`/map?view=hotels&hotel=${id}`, { scroll: false });
     },
@@ -142,8 +144,21 @@ function MapPageInner() {
   );
 
   // 지도에서 장소/지점 선택 → 이미 저장된 곳이면 선택, 아니면 저장 후보로
+  // 호텔 비교 중: 후보 호텔 아이콘이면 그 호텔 카드, 다른 호텔이면 검색 링크 카드, 호텔이 아니면 무시
   const handlePick = useCallback(
     (c: PlaceCandidate) => {
+      if (hotelMode) {
+        if (c.category !== "hotel") return;
+        const match = findHotelCandidate(c);
+        if (match) {
+          selectHotel(match.id);
+          return;
+        }
+        if (selectedHotelId) router.replace("/map?view=hotels", { scroll: false });
+        setCandidate(c);
+        setSheetSnap("peek");
+        return;
+      }
       if (c.googlePlaceId) {
         const existing = places.find((p) => p.googlePlaceId === c.googlePlaceId);
         if (existing) {
@@ -155,7 +170,7 @@ function MapPageInner() {
       setCandidate(c);
       setSheetSnap("peek");
     },
-    [places, select]
+    [hotelMode, places, router, select, selectHotel, selectedHotelId]
   );
 
   const countLabel = hotelMode ? (
@@ -205,8 +220,8 @@ function MapPageInner() {
             places={hotelMode ? [] : filtered}
             selectedId={hotelMode ? null : selectedId}
             onSelect={select}
-            onPickCandidate={hotelMode ? () => {} : handlePick}
-            candidate={hotelMode ? null : candidate}
+            onPickCandidate={handlePick}
+            candidate={candidate}
           >
             {hotelMode && (
               <HotelLayer hotels={filteredHotels} selectedId={selectedHotelId} onSelect={selectHotel} />
@@ -259,15 +274,18 @@ function MapPageInner() {
       {/* ─── 선택된 장소 상세 / 저장 후보 ─── */}
       <div className="pointer-events-none absolute inset-x-3 bottom-[136px] z-40 lg:inset-x-auto lg:bottom-4 lg:left-[396px] lg:w-[360px]">
         <AnimatePresence mode="wait">
-          {hotelMode ? (
-            selectedHotel ? (
-              <div key={`hotel-${selectedHotel.id}`} className="pointer-events-auto">
-                <HotelDetailCard hotel={selectedHotel} onClose={clearHotel} />
-              </div>
-            ) : null
-          ) : selectedPlace ? (
+          {hotelMode && selectedHotel ? (
+            <div key={`hotel-${selectedHotel.id}`} className="pointer-events-auto">
+              <HotelDetailCard hotel={selectedHotel} onClose={clearHotel} />
+            </div>
+          ) : !hotelMode && selectedPlace ? (
             <div key={`sel-${selectedPlace.id}`} className="pointer-events-auto">
-              <PlaceDetailCard place={selectedPlace} days={days} onClose={clearSelection} />
+              <PlaceDetailCard
+                place={selectedPlace}
+                days={days}
+                onClose={clearSelection}
+                onOpenHotelCompare={selectHotel}
+              />
             </div>
           ) : candidate ? (
             <motion.div
@@ -276,7 +294,7 @@ function MapPageInner() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
               transition={{ type: "spring", stiffness: 400, damping: 32 }}
-              className="pointer-events-auto rounded-2xl border bg-card p-4 shadow-[var(--shadow-lifted)]"
+              className="pointer-events-auto max-h-[calc(100dvh-17rem)] overflow-y-auto rounded-2xl border bg-card p-4 shadow-[var(--shadow-lifted)] lg:max-h-[calc(100dvh-5rem)]"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -298,6 +316,13 @@ function MapPageInner() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
+              {candidate.category === "hotel" && candidate.name && (
+                <HotelQuickBooking
+                  candidate={findHotelCandidate(candidate)}
+                  name={candidate.name}
+                  onOpenCompare={selectHotel}
+                />
+              )}
               <Button className="mt-3 w-full" onClick={() => setAddOpen(true)}>
                 <Star />이 장소 저장
               </Button>

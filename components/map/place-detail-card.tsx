@@ -22,16 +22,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { findHotelCandidate } from "@/lib/data/hotel-candidates";
 import { CATEGORY_META, withAlpha } from "./category-meta";
+import { HotelQuickBooking } from "./hotel-compare";
 
 interface PlaceDetailCardProps {
   place: Place;
   days: ItineraryDay[];
   onClose: () => void;
+  /** 호텔이면 호텔 비교 카드로 이동 (후보 10곳일 때만 버튼 노출) */
+  onOpenHotelCompare?: (hotelId: string) => void;
 }
 
 /** 선택된 장소 상세 오버레이 카드 (지도 위 플로팅 / 모바일 하단) */
-export function PlaceDetailCard({ place, days, onClose }: PlaceDetailCardProps) {
+export function PlaceDetailCard({ place, days, onClose, onOpenHotelCompare }: PlaceDetailCardProps) {
   const me = useCurrentUser();
   const profileById = useProfileById();
 
@@ -41,6 +45,7 @@ export function PlaceDetailCard({ place, days, onClose }: PlaceDetailCardProps) 
     .filter((d) => place.dayIds.includes(d.id))
     .sort((a, b) => a.dayNumber - b.dayNumber);
   const isMine = place.authorId === me?.id;
+  const hotelCandidate = place.category === "hotel" ? findHotelCandidate(place) : null;
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [memoOpen, setMemoOpen] = useState(false);
@@ -69,7 +74,7 @@ export function PlaceDetailCard({ place, days, onClose }: PlaceDetailCardProps) 
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 24, scale: 0.98 }}
       transition={{ duration: 0.3, ease: [0.21, 1.02, 0.73, 1] }}
-      className="glass pointer-events-auto w-full rounded-2xl p-4 shadow-[var(--shadow-lifted)] sm:max-w-sm"
+      className="glass pointer-events-auto max-h-[calc(100dvh-17rem)] w-full overflow-y-auto rounded-2xl p-4 shadow-[var(--shadow-lifted)] sm:max-w-sm lg:max-h-[calc(100dvh-5rem)]"
     >
       <div className="flex items-start gap-3">
         <span
@@ -106,6 +111,10 @@ export function PlaceDetailCard({ place, days, onClose }: PlaceDetailCardProps) 
 
       {place.memo && (
         <p className="mt-3 rounded-lg bg-muted/60 px-3 py-2 text-xs leading-relaxed">{place.memo}</p>
+      )}
+
+      {place.category === "hotel" && (
+        <HotelQuickBooking candidate={hotelCandidate} name={place.name} onOpenCompare={onOpenHotelCompare} />
       )}
 
       <div className="mt-3 flex items-center justify-between gap-2">
