@@ -22,7 +22,7 @@ const LS_KEY = "germany2026:data:v4";
 const LS_KEY_V3 = "germany2026:data:v3";
 
 /** 현재 코드 시드 버전 (seed.ts의 trip.seedVersion과 맞춤) */
-const SEED_VERSION = 2;
+const SEED_VERSION = 3;
 
 /**
  * 시드가 갱신됐을 때 일정(itineraryDays)·장소(places)·여행 정보(trip)만

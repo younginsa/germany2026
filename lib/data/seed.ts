@@ -15,7 +15,7 @@ export const seedData: AppData = {
     startDate: "2026-12-23",
     endDate: "2026-12-29",
     coverEmoji: "🚢",
-    seedVersion: 2,
+    seedVersion: 3,
     description:
       "6박 7일 — 12/22 밤 KE647로 출발해 두짓타니 라구나에서 쉬고, 12/24 출항 디즈니 어드벤처 크리스마스 항차 4박(15562 베란다 · 완납), 하선 후 콘래드 마리나베이 1박 뒤 12/30 새벽 KE646으로 귀국해요. 넷이서 가는 첫 크루즈예요: 영인·동우 + 이섭(2020.5.24)·우섭(2024.5.28).",
   },
@@ -35,7 +35,7 @@ export const seedData: AppData = {
       date: "2026-12-23",
       city: "싱가포르 (도착)",
       cityEmoji: "✈️",
-      accommodation: "두짓타니 라구나 싱가포르 1박 (12/23–24 · 갈 때 숙소로 결정 — 예약 확정 여부 확인 필요)",
+      accommodation: "두짓타니 라구나 싱가포르 1박 (12/23–24 · 갈 때 숙소 예약 확정)",
       transportation: "인천(ICN) 12/22 23:15 → 싱가포르 창이(SIN) 12/23 05:00 · KE647 직항 (구매 완료) · 공항 → 호텔 택시 10~15분",
       schedule: [
         { time: "20:30", title: "인천공항 도착·체크인 (12/22)", description: "위탁 수하물 · 4인 좌석 확인 · 수영복은 캐리온에" },
@@ -161,7 +161,7 @@ export const seedData: AppData = {
       date: "2026-12-28",
       city: "싱가포르 (하선)",
       cityEmoji: "🌴",
-      accommodation: "콘래드 싱가포르 마리나베이 1박 (12/28–29 · 올 때 숙소로 결정 — 예약 확정 여부 확인 필요)",
+      accommodation: "콘래드 싱가포르 마리나베이 1박 (12/28–29 · 올 때 숙소 예약 확정)",
       transportation: "하선 → 마리나베이 크루즈 센터 → 콘래드 마리나베이 택시 5~10분 (그랩 존 안내 따라)",
       schedule: [
         { time: "08:00", title: "하선일 조식", description: "하선일은 룸서비스 조식 없음 · 뷔페로" },
@@ -231,8 +231,8 @@ export const seedData: AppData = {
   places: [
     { id: "pl-1", tripId: TRIP_ID, name: "창이공항 (SIN)", category: "airport", lat: 1.3644, lng: 103.9915, memo: "12/23 05:00 KE647 도착 · 12/30 01:40 KE646 출발 (12/29 밤 23:00까지 공항)", authorId: "", createdAt: "2026-09-14T10:00:00+09:00", dayIds: ["day-1", "day-7"] },
     { id: "pl-2", tripId: TRIP_ID, name: "주얼 창이", category: "attraction", lat: 1.3602, lng: 103.9896, memo: "레인 보텍스 폭포 · 캐노피 파크 — 도착일/귀국일 선택 코스, T1 연결", authorId: "", createdAt: "2026-09-14T10:01:00+09:00", dayIds: ["day-1", "day-7"] },
-    { id: "pl-3", tripId: TRIP_ID, name: "두짓타니 라구나 싱가포르", category: "hotel", lat: 1.323975, lng: 103.963321, address: "11 Laguna Golf Green, Singapore 488047", memo: "12/23–24 갈 때 숙소로 결정 (예약 확정 확인 필요) — 공항 10~15분, 터미널 25~30분 · 새벽 도착 얼리 체크인 확인", authorId: "", createdAt: "2026-09-14T10:02:00+09:00", dayIds: ["day-1", "day-2"] },
-    { id: "pl-10", tripId: TRIP_ID, name: "콘래드 싱가포르 마리나베이", category: "hotel", lat: 1.2935, lng: 103.8589, address: "Two Temasek Boulevard, Singapore 038982", memo: "12/28–29 올 때 숙소로 결정 (예약 확정 확인 필요) — 터미널 5~10분 · 킹 패밀리룸/투베드룸 패밀리 스위트(라운지) 문의 답신 받음", authorId: "", createdAt: "2026-12-17T15:30:00+09:00", dayIds: ["day-6", "day-7"] },
+    { id: "pl-3", tripId: TRIP_ID, name: "두짓타니 라구나 싱가포르", category: "hotel", lat: 1.323975, lng: 103.963321, address: "11 Laguna Golf Green, Singapore 488047", memo: "12/23–24 갈 때 숙소 예약 확정 — 공항 10~15분, 터미널 25~30분 · 새벽 도착 얼리 체크인 확인", authorId: "", createdAt: "2026-09-14T10:02:00+09:00", dayIds: ["day-1", "day-2"] },
+    { id: "pl-10", tripId: TRIP_ID, name: "콘래드 싱가포르 마리나베이", category: "hotel", lat: 1.2935, lng: 103.8589, address: "Two Temasek Boulevard, Singapore 038982", memo: "12/28–29 올 때 숙소 예약 확정 — 터미널 5~10분 · 킹 패밀리룸/투베드룸 패밀리 스위트(라운지) 문의 답신 받음", authorId: "", createdAt: "2026-12-17T15:30:00+09:00", dayIds: ["day-6", "day-7"] },
     { id: "pl-4", tripId: TRIP_ID, name: "마리나베이 크루즈 센터", category: "custom", lat: 1.2647, lng: 103.8630, address: "61 Marina Coastal Dr, Singapore 018947", memo: "12/24 승선 · 12/28 하선 — 시내 택시 5~10분", authorId: "", createdAt: "2026-09-14T10:03:00+09:00", dayIds: ["day-2", "day-6"] },
     { id: "pl-5", tripId: TRIP_ID, name: "가든스 바이 더 베이", category: "attraction", lat: 1.2816, lng: 103.8636, memo: "슈퍼트리 그로브 · 원더랜드 입구", authorId: "", createdAt: "2026-09-14T10:04:00+09:00", dayIds: ["day-6"] },
     { id: "pl-6", tripId: TRIP_ID, name: "크리스마스 원더랜드", category: "christmas_market", lat: 1.2829, lng: 103.8650, memo: "11/29~1/1 · 날짜 지정 예매 · 12/28 저녁", authorId: "", createdAt: "2026-09-14T10:05:00+09:00", dayIds: ["day-6"] },
