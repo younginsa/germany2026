@@ -181,7 +181,7 @@ export default function LoginPage() {
 
         <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
           <Sun className="h-3 w-3" />
-          2026년 12월 23일 – 12월 29일 · 싱가포르 1박 + 디즈니 어드벤처 4박 + 싱가포르 1박
+          2026년 12월 22일 밤 출발 – 12월 30일 새벽 귀국 · 두짓타니 라구나 1박 + 디즈니 어드벤처 4박 + 콘래드 마리나베이 1박
         </p>
       </motion.div>
     </main>

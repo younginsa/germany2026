@@ -16,8 +16,32 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
  * 도메인 타입과 1:1 로 직렬화됩니다. (supabase/migrations 참고)
  */
 
-// v1은 familyIds 기반 구스키마, v2는 독일 여행 시드 — 싱가포르 크루즈로 바뀌며 키를 올려 새 시드를 적용합니다.
-const LS_KEY = "germany2026:data:v3";
+// v1은 familyIds 기반 구스키마, v2는 독일 여행 시드, v3는 싱가포르 크루즈 시드,
+// v4는 항공(KE647/KE646)·호텔(두짓타니/콘래드) 확정 반영 — 키를 올려 새 시드를 적용합니다.
+const LS_KEY = "germany2026:data:v4";
+const LS_KEY_V3 = "germany2026:data:v3";
+
+/** 현재 코드 시드 버전 (seed.ts의 trip.seedVersion과 맞춤) */
+const SEED_VERSION = 2;
+
+/**
+ * 시드가 갱신됐을 때 일정(itineraryDays)·장소(places)·여행 정보(trip)만
+ * 새 시드로 교체합니다. 체크리스트 체크, 게시글, 댓글, 문서, 프로필 등
+ * 사용자가 쌓은 데이터는 그대로 보존해요.
+ * (같은 id의 일정/장소는 시드 내용으로 덮어쓰고, 사용자가 추가한 행은 유지)
+ */
+function refreshSeedSections(data: AppData): AppData {
+  const mergeById = <T extends { id: string }>(seedRows: T[], savedRows: T[]): T[] => {
+    const seedIds = new Set(seedRows.map((r) => r.id));
+    return [...deepClone(seedRows), ...savedRows.filter((r) => !seedIds.has(r.id))];
+  };
+  return {
+    ...data,
+    trip: deepClone(seedData.trip),
+    itineraryDays: mergeById(seedData.itineraryDays, data.itineraryDays ?? []),
+    places: mergeById(seedData.places, data.places ?? []),
+  };
+}
 const LS_USER_KEY = "germany2026:user";
 
 /** 구버전/손상된 localStorage 데이터로 인한 크래시 방지 — 형태가 맞는 행만 유지 */
@@ -111,9 +135,19 @@ class TripStore {
       void this.initSupabase();
     } else {
       const raw = window.localStorage.getItem(LS_KEY);
-      if (raw) {
+      const rawV3 = raw ? null : window.localStorage.getItem(LS_KEY_V3);
+      if (raw || rawV3) {
         try {
-          this.data = sanitize({ ...seedData, ...(JSON.parse(raw) as AppData) });
+          const saved = sanitize({
+            ...seedData,
+            ...(JSON.parse((raw ?? rawV3) as string) as AppData),
+          });
+          // 구버전(v3) 데이터거나 시드 버전이 낮으면 일정/장소/여행 정보만 새 시드로 교체
+          this.data =
+            rawV3 || (saved.trip.seedVersion ?? 0) < SEED_VERSION
+              ? refreshSeedSections(saved)
+              : saved;
+          if (this.data !== saved) this.persistLocal();
         } catch {
           this.data = deepClone(seedData);
         }
@@ -322,6 +356,25 @@ class TripStore {
         }
       })
     );
+    // 시드 버전이 올라갔으면 일정/장소/여행 정보만 새 시드로 한 번 교체하고
+    // 서버에도 업로드합니다. 체크리스트·게시글·댓글·문서·프로필은 보존돼요.
+    if ((next.trip.seedVersion ?? 0) < SEED_VERSION) {
+      const refreshed = refreshSeedSections(next);
+      this.data = refreshed;
+      this.emit();
+      const tripId = seedData.trip.id;
+      await sb.from("trips").upsert({ id: tripId, payload: seedData.trip });
+      for (const key of ["itineraryDays", "places"] as const) {
+        const rows = seedData[key].map((row) => ({
+          id: row.id,
+          trip_id: tripId,
+          payload: row,
+        }));
+        if (rows.length) await sb.from(TABLE_OF[key]).upsert(rows);
+      }
+      return;
+    }
+
     this.data = next;
     this.emit();
   }

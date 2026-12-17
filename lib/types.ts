@@ -10,6 +10,8 @@ export interface Trip {
   endDate: string;
   coverEmoji: string;
   description: string;
+  /** 시드 데이터 버전 — 코드의 시드가 갱신되면 저장된 일정/장소를 한 번 새로고침해요 */
+  seedVersion?: number;
 }
 
 /** 여행 멤버(동행인) — 로그인 시 자동 생성되거나 설정에서 직접 추가 */
